@@ -108,6 +108,75 @@ AI judge on screenshots + a source outline. Results due 2026-12-23.
    with the wallet. Last submission before the deadline is the final entry.
    At most 10 submissions/day, 20 total for this competition.
 
+## Optimization (2026-12-08 evening)
+
+Visual polish + gameplay-feel pass, same game (controls, teams, 90s,
+3v3 unchanged; README.md not touched — no control changes). No
+submission and no GitHub push were made in this pass.
+
+- `game/src/render.js` (main change): 12 mowing stripes + deterministic
+  grass speckles + centre-light glow + vignette; livelier stands
+  (travelling crowd wave, jumping fans with raised arms, waving team
+  flags, ad boards: POCKET DERBY / EMBER FOXES / AZURE SHARKS /
+  MAKE.FUN / ★ 3 v 3 ★); goals rebuilt with finer net mesh, depth
+  shading, crossbar and round posts with highlights; players now bob,
+  lean into runs, swing feet, extend a kicking leg on kicks, and
+  goalkeepers tilt/stretch on dives; ball gets a motion trail, gloss
+  highlight and shadow; scoreboard widened with full team names
+  (FOXES/SHARKS), bigger score, match-progress bar and a gold pulse on
+  goals; menu has team badges, a bouncing ball, button shadows/hover
+  lift; goal banner has a pop animation, outlined GOAL! text and
+  falling confetti; full-time screen has a drawn gold trophy, a panel
+  and winner-coloured confetti; help strip split into P1 controls (left)
+  and P/R/M (right). Confetti particles are now rotating rectangles.
+- `game/src/world.js`: goalkeeper dives — a fast shot heading for goal
+  triggers a 1.7× reaction burst toward the predicted crossing point
+  (only when the ball is ≥0.15 s away, so point-blank shots still beat
+  the keeper; drives the `dive` lean in render); non-chasing outfielder
+  now holds a wider support lane instead of stacking on the chaser;
+  kick dust puffs on every shot/clearance; goal bursts are confetti.
+- `game/src/shots.js`: goal-shot particles are now confetti rectangles
+  (44 pieces).
+- `game/src/main.js`: one line added — `window.__world = world`, a
+  read-only testing hook so automated play-tests can read clock/score/
+  state. No gameplay effect.
+- Balance re-checked in Node with the same bot harness against the
+  pre-change code (10 matches each): new code totals per match 3, 6, 4,
+  10, 4, 6, 5, 5, 6, 7 (avg 5.6) vs original 7, 4, 2, 2, 7, 6, 4, 8, 7,
+  4 (avg 5.1) — same band within noise. The earlier 1–2/1–2/0–2 figures
+  were from the previous session's sim harness (not available here);
+  this harness gives higher totals for the ORIGINAL code too, so the
+  relative comparison — not the absolute totals — is the meaningful
+  check. (Note: this bot shoots on every touch, so its totals run
+  higher than a human's.)
+- Screenshots retaken locally (same filenames, 1280×720 PNG, all
+  < 256 KiB): `1-start.png` 119,044 B, `2-play.png` 123,452 B,
+  `3-goal.png` 104,208 B, `4-end.png` 78,070 B — each visually checked:
+  pitch, goals, teams, ball, scoreboard and clock all show. Note: the
+  first captures came out 1280×528 (headless Chrome's `--window-size`
+  alone gave a 528 px viewport on this VM) and the raw 1280×720
+  captures were 280–371 KiB (the new vignette/gradient polish is
+  expensive for PNG); fixed by forcing a 1280×720 viewport via CDP
+  `Emulation.setDeviceMetricsOverride` and encoding the files as
+  256-colour palette PNGs with PIL (same renders, visually
+  near-identical — checked by eye). No game code was changed for size.
+  **These new files replace the old ones locally only — the OLD
+  screenshots may already be on GitHub (a separate browser task may be
+  uploading them), so the new screenshots still need re-uploading
+  (commit + push) by the parent afterwards. Do NOT assume GitHub has
+  the new versions.**
+- Play-test (headless Chrome 131 via CDP, `node serve.ts`): menu →
+  Enter starts a match, clock counts down (89.3 → 86.7), WASD moves the
+  controlled player, Space shoots, a live goal + celebration rendered
+  (Sharks 0–1 with confetti), P pauses with the clock frozen and
+  resumes counting down, R restarts (clock 89.5, 0–0), M mutes.
+  **Zero JS console errors, zero failed requests.**
+- All 7 game JS modules pass `node --check`; no external URLs
+  (`http/https`) anywhere in `game/`.
+- `MAKEFUN_OUTPUT_DIR=out node main.ts`: exit 0, `dossier.json`
+  629,168 B (with the final palette-encoded screenshots), cover 0,
+  all 4 new screenshots embedded, `game/` 59,554 B.
+
 ## Blockers / risks (honest)
 
 - **Transcript bundling is the biggest submission risk** (see step 3):

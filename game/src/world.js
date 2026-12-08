@@ -28,6 +28,7 @@ export function createPlayer(team, role, x, y, number) {
     homeY: y,
     controlled: false,
     kickFlash: 0,
+    dive: 0, // goalkeeper dive timer (drives the dive lean in render)
   };
 }
 
@@ -103,7 +104,7 @@ function goalMouth() {
   return { top: cy - GOAL.mouth / 2, bottom: cy + GOAL.mouth / 2, cy };
 }
 
-function burst(world, x, y, color, n = 26) {
+function burst(world, x, y, color, n = 26, shape = 'rect') {
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2;
     const sp = 80 + Math.random() * 320;
@@ -116,6 +117,30 @@ function burst(world, x, y, color, n = 26) {
       max: 1.3,
       color,
       r: 2 + Math.random() * 4,
+      shape,
+      rot: Math.random() * Math.PI * 2,
+      vr: (Math.random() - 0.5) * 12,
+    });
+  }
+}
+
+// Small puff of pitch dust where a kick connects.
+function dust(world, x, y, n = 7) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const sp = 30 + Math.random() * 90;
+    world.particles.push({
+      x,
+      y,
+      vx: Math.cos(a) * sp,
+      vy: Math.sin(a) * sp - 30,
+      life: 0.3 + Math.random() * 0.2,
+      max: 0.5,
+      color: '#e8f0e8',
+      r: 1.5 + Math.random() * 2.5,
+      shape: 'dot',
+      rot: 0,
+      vr: 0,
     });
   }
 }
@@ -137,7 +162,25 @@ function aiMove(world, p, dt) {
     tx = myGoalX + (attackingRight ? 46 : -46);
     // Cut the angle: stay between the ball and the goal, biased to centre.
     ty = clamp(cy + (ball.y - cy) * 0.55, PITCH.y + 60, PITCH.y + PITCH.h - 60);
-    if (close) {
+    // Dive: a fast shot heading for the goal gets a reaction burst toward
+    // the predicted crossing point — but only if the ball is far enough
+    // away that a dive could plausibly reach it, so point-blank shots
+    // still beat the keeper.
+    const ballSpeed = Math.hypot(ball.vx, ball.vy);
+    const towardGoal = attackingRight ? ball.vx < 0 : ball.vx > 0;
+    const distGoal = Math.abs(dx);
+    const tHit = Math.abs(ball.vx) > 60 ? distGoal / Math.abs(ball.vx) : 99;
+    const predY = ball.y + ball.vy * Math.min(0.6, tHit);
+    const mouth = goalMouth();
+    const threatening =
+      ballSpeed > 460 && towardGoal && distGoal < 340 && tHit > 0.15 &&
+      predY > mouth.top - 50 && predY < mouth.bottom + 50;
+    if (threatening) {
+      tx = myGoalX + (attackingRight ? 40 : -40);
+      ty = clamp(predY, PITCH.y + 50, PITCH.y + PITCH.h - 50);
+      speed = TUNE.gkSpeed * 1.7;
+      p.dive = 0.4;
+    } else if (close) {
       // Step out and track where the ball is heading.
       const tHit = Math.abs(ball.vx) > 40 ? Math.abs(dx) / Math.abs(ball.vx) : 0;
       tx = myGoalX + (attackingRight ? 86 : -86);
@@ -166,6 +209,7 @@ function aiMove(world, p, dt) {
         ball.vx = (dx / len) * TUNE.aiShootPower;
         ball.vy = (dy / len) * TUNE.aiShootPower;
         world.events.push('kick');
+        dust(world, ball.x, ball.y);
         p.kickFlash = 0.18;
       }
     } else {
@@ -173,6 +217,19 @@ function aiMove(world, p, dt) {
       const supportX = attackingRight ? ball.x - 190 : ball.x + 190;
       tx = clamp((p.homeX + supportX) / 2, PITCH.x + 30, PITCH.x + PITCH.w - 30);
       ty = clamp((p.homeY + ball.y) / 2, PITCH.y + 30, PITCH.y + PITCH.h - 30);
+      // Hold a sensible lane: don't stack on top of the chasing teammate —
+      // push the support spot away from any mate standing too close to it,
+      // so the two outfielders spread the pitch instead of clustering.
+      for (const q of mates) {
+        const ddx = tx - q.x;
+        const ddy = ty - q.y;
+        const dd = Math.hypot(ddx, ddy);
+        if (dd > 0 && dd < 130) {
+          const push = 130 - dd;
+          tx = clamp(tx + (ddx / dd) * push, PITCH.x + 30, PITCH.x + PITCH.w - 30);
+          ty = clamp(ty + (ddy / dd) * push, PITCH.y + 30, PITCH.y + PITCH.h - 30);
+        }
+      }
     }
   }
 
@@ -186,6 +243,7 @@ function aiMove(world, p, dt) {
     ball.vy = (ball.y < PITCH.y + PITCH.h / 2 ? 1 : -1) * 260 + (Math.random() - 0.5) * 120;
     p.shootCd = 0.9;
     p.kickFlash = 0.18;
+    dust(world, ball.x, ball.y);
     world.events.push('kick');
   }
 
@@ -214,6 +272,7 @@ function movePlayer(world, p, vx, vy, dt) {
   p.y = clamp(p.y + p.vy * dt, PITCH.y + p.r * 0.4, PITCH.y + PITCH.h - p.r * 0.4);
   p.shootCd = Math.max(0, p.shootCd - dt);
   p.kickFlash = Math.max(0, p.kickFlash - dt);
+  p.dive = Math.max(0, p.dive - dt);
 }
 
 function shootBall(world, p, dirX, dirY) {
@@ -231,6 +290,7 @@ function shootBall(world, p, dirX, dirY) {
   ball.vy = (dy / len) * TUNE.shootPower;
   p.shootCd = TUNE.shootCooldown;
   p.kickFlash = 0.18;
+  dust(world, ball.x, ball.y);
   world.events.push('kick');
 }
 
@@ -243,6 +303,7 @@ export function stepWorld(world, input, dt) {
     pt.x += pt.vx * dt;
     pt.y += pt.vy * dt;
     pt.vy += 320 * dt;
+    pt.rot = (pt.rot || 0) + (pt.vr || 0) * dt;
     pt.life -= dt;
   }
   world.particles = world.particles.filter((pt) => pt.life > 0);

@@ -13,6 +13,9 @@ const ctx = canvas.getContext('2d');
 
 const input = createInput(canvas);
 const world = createWorld();
+// Testing hook: lets automated play-tests read match state (clock, score,
+// state) without touching gameplay. Harmless in normal play.
+window.__world = world;
 const query = new URLSearchParams(window.location.search);
 const shot = applyShot(world, query);
 const frozen = shot !== null; // screenshot mode: render the preset, don't simulate

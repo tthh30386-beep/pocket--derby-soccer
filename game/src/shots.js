@@ -51,7 +51,7 @@ export function applyShot(world, query) {
     world.ball.y = cy;
     world.ball.vx = 0;
     world.ball.vy = 0;
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 44; i++) {
       const a = Math.random() * Math.PI * 2;
       const sp = 80 + Math.random() * 300;
       world.particles.push({
@@ -60,6 +60,9 @@ export function applyShot(world, query) {
         life: 0.9, max: 1.3,
         color: ['#ff5a3c', '#ffd166', '#ffffff'][i % 3],
         r: 2 + Math.random() * 4,
+        shape: 'rect',
+        rot: Math.random() * Math.PI * 2,
+        vr: (Math.random() - 0.5) * 12,
       });
     }
     return 'goal';
